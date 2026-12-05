@@ -1,0 +1,17 @@
+# GitHub pauses scheduled workflows in repositories without activity for 60 days.
+# Re-enabling the feed workflow once a month keeps the schedule running without any commits.
+name: keepalive
+on:
+  schedule:
+    - cron: "17 3 1 * *"
+  workflow_dispatch:
+permissions:
+  actions: write
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/feed.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}
