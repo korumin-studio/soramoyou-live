@@ -1,6 +1,7 @@
-# Restarts the feed chain if it has stopped (for example after a GitHub outage) and keeps both
-# workflows enabled. It runs on GitHub's cron schedule whenever that fires; the feed chain also
-# re-enables this workflow on every run, so the 60-day inactivity pause cannot stop it for long.
+# Restarts the feed chain if it stopped by accident (for example after a GitHub outage). It runs on
+# GitHub's cron schedule whenever that fires. It never re-enables a workflow that was disabled by
+# hand: disabling feed.yml is how the feed is stopped, and disabling this workflow turns the
+# watchdog off. (The feed chain keeps this workflow from GitHub's automatic 60-day pause.)
 name: keepalive
 on:
   schedule:
@@ -17,8 +18,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
-          gh api -X PUT "repos/$REPO/actions/workflows/feed.yml/enable"
-          gh api -X PUT "repos/$REPO/actions/workflows/keepalive.yml/enable"
+          state=$(gh api "repos/$REPO/actions/workflows/feed.yml" --jq '.state')
+          echo "feed.yml: $state"
+          if [ "$state" = "disabled_inactivity" ]; then
+            # Paused by GitHub, not by a person (feed.yml has no schedule, so this should not happen).
+            gh api -X PUT "repos/$REPO/actions/workflows/feed.yml/enable"
+            state=active
+          fi
+          if [ "$state" != "active" ]; then
+            echo "feed.yml is $state (stopped by hand), so the feed stays stopped."
+            exit 0
+          fi
           active=$(gh api "repos/$REPO/actions/workflows/feed.yml/runs?per_page=30" --jq '[.workflow_runs[] | select(.status != "completed")] | length')
           echo "feed runs not finished: $active"
           if [ "$active" = "0" ]; then

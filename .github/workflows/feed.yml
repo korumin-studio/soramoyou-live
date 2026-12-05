@@ -3,8 +3,10 @@
 # the last job ("next") waits 9 minutes on the wait timer of the "pacing" environment (no runner is
 # held while waiting), then starts the next run. If a build fails (JMA unreachable), nothing is
 # deployed and the last good data stays online; the chain still goes on.
-# Stop: disable this workflow (cancelling a run does not stop the chain). Start again: run it once by hand.
-# The keepalive workflow restarts the chain if it has stopped.
+# Stop: disable this workflow (cancelling a run does not stop the chain). The running run's "next" job
+# then ends the chain, and keepalive never re-enables a workflow that was disabled by hand. To stop
+# everything at once: Settings > Actions > General > Disable actions. Start again: enable it and run
+# it once by hand. The keepalive workflow restarts the chain if it stopped by accident.
 # There is deliberately no schedule here: GitHub disables scheduled workflows after 60 days without
 # commits, and a disabled workflow could not be started by the chain.
 name: feed
@@ -63,11 +65,24 @@ jobs:
             left=$(( 590 - ( $(date +%s) - start_s ) ))
             if [ "$left" -gt 0 ]; then echo "waiting ${left}s more"; sleep "$left"; fi
           }
+          state() { gh api "repos/$REPO/actions/workflows/$1" --jq '.state'; }
           pace || true
-          gh api -X PUT "repos/$REPO/actions/workflows/keepalive.yml/enable" || true
-          # Keep trying through a GitHub API outage (up to about 2 hours); a duplicate start is harmless
-          # because the concurrency group keeps only the newest waiting run.
+          # Keep the keepalive watchdog out of GitHub's 60-day pause of scheduled workflows, but leave
+          # it alone if someone disabled it by hand.
+          ks=$(state keepalive.yml) || ks=unknown
+          echo "keepalive.yml: $ks"
+          case "$ks" in
+            active|disabled_inactivity) gh api -X PUT "repos/$REPO/actions/workflows/keepalive.yml/enable" || true ;;
+          esac
+          # Start the next run. Keep trying through a GitHub API outage (up to about 2 hours); a duplicate
+          # start is harmless because the concurrency group keeps only the newest waiting run.
+          # If this workflow was disabled by hand, the chain ends here: that is how the feed is stopped.
           for i in $(seq 1 120); do
+            fs=$(state feed.yml) || fs=unknown
+            case "$fs" in
+              disabled_manually|disabled_fork|deleted) echo "feed.yml is $fs, so the chain stops here."; exit 0 ;;
+              disabled_inactivity) gh api -X PUT "repos/$REPO/actions/workflows/feed.yml/enable" || true ;;
+            esac
             gh workflow run feed.yml --repo "$REPO" --ref "$GITHUB_REF_NAME" && exit 0
             sleep 60
           done

@@ -64,10 +64,18 @@ VRChat ワールドの天候パック「空模様 SORAMOYOU」（KORUMIN STUDIO�
 1. このリポジトリを自分のアカウントにフォーク（公開リポジトリ）
 2. Settings → Pages → Source を「GitHub Actions」に
 3. Settings → Environments で `pacing` という環境を作り、Wait timer を 9 分に（約10分の間隔をつくります。作らなくても動きますが、そのときは待つあいだランナーを使います）
-4. Actions タブで workflow を有効にし、`feed` を一度手動で実行。あとは毎回、終わりに次の回を自分で起こします（GitHub の cron は新しいリポジトリで動かないことがあるため、この形にしています）。止めるときは `feed` を無効に（回をキャンセルしても次の回は起きます）
+4. Actions タブで workflow を有効にし、`feed` を一度手動で実行。あとは毎回、終わりに次の回を自分で起こします（GitHub の cron は新しいリポジトリで動かないことがあるため、この形にしています）。`keepalive` は、GitHub の cron が動いたときに、切れたつなぎを起こし直す見張り役です
 5. ワールドの「Sora Live Weather」の Feed Url を `https://<あなたの名前>.github.io/<リポジトリ名>/v1/now.json` に
 
 場所を足すときは `feed/locations.json` に追記します（SORAMOYOU のパネルの地名表示は同梱の一覧の分だけです）。
+
+## 止める・再開する
+
+- **止める**：Actions タブ → `feed` → 「…」→ Disable workflow（または `gh workflow disable feed.yml -R <あなたの名前>/<リポジトリ名>`）。いま動いている回が終わったところ（最長10分ほど）でつなぎが切れます。見張り役は、手で無効にしたワークフローを有効に戻しません。回をキャンセルするだけでは止まりません
+- **見張り役も止める**：`keepalive` も同じように無効にします
+- **すべてを一度に止める**：Settings → Actions → General →「Disable actions」。ワークフローの中からは元に戻せません
+- 止めても、最後に作ったデータは Pages に残ります。SORAMOYOU は3時間より古いデータを使わず、最初の天気に戻ります
+- **再開**：無効にしたものを有効に戻し（Actions ごと止めたときは Actions も）、`feed` を一度手動で実行します
 
 ---
 
@@ -76,5 +84,7 @@ VRChat ワールドの天候パック「空模様 SORAMOYOU」（KORUMIN STUDIO�
 The current weather of places in Japan for VRChat worlds, rebuilt about every 10 minutes by GitHub Actions from Japan Meteorological Agency open data and published on GitHub Pages (a VRChat trusted URL: visitors need no setting). Observations and analyses only — **not a forecast or a warning**.
 
 Credit: "Weather data processed from Japan Meteorological Agency open data (SORAMOYOU LIVE / KORUMIN STUDIO)". Do not present the processed data as if JMA made it.
+
+Stop: disable the `feed` workflow. The chain ends when the running run finishes (about 10 minutes at most), and the `keepalive` watchdog never re-enables a workflow disabled by hand; disable `keepalive` too to turn the watchdog off. To stop everything at once: Settings → Actions → General → Disable actions. Start again: enable it and run `feed` once by hand.
 
 Code: MIT License (see LICENSE).
