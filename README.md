@@ -63,8 +63,9 @@ VRChat ワールドの天候パック「空模様 SORAMOYOU」（KORUMIN STUDIO�
 
 1. このリポジトリを自分のアカウントにフォーク（公開リポジトリ）
 2. Settings → Pages → Source を「GitHub Actions」に
-3. Actions タブで workflow を有効にし、`feed` を一度手動で実行
-4. ワールドの「Sora Live Weather」の Feed Url を `https://<あなたの名前>.github.io/<リポジトリ名>/v1/now.json` に
+3. Settings → Environments で `pacing` という環境を作り、Wait timer を 9 分に（約10分の間隔をつくります。作らなくても動きますが、そのときは待つあいだランナーを使います）
+4. Actions タブで workflow を有効にし、`feed` を一度手動で実行。あとは毎回、終わりに次の回を自分で起こします（GitHub の cron は新しいリポジトリで動かないことがあるため、この形にしています）。止めるときは待っている回をキャンセルするか、`feed` を無効に
+5. ワールドの「Sora Live Weather」の Feed Url を `https://<あなたの名前>.github.io/<リポジトリ名>/v1/now.json` に
 
 場所を足すときは `feed/locations.json` に追記します（SORAMOYOU のパネルの地名表示は同梱の一覧の分だけです）。
 

@@ -1,6 +1,6 @@
 # Rebuilds v1/now.json from JMA open data about every 10 minutes and publishes it on GitHub Pages.
 # GitHub's cron schedule did not fire for this repository (2026-12-05), so the runs chain themselves:
-# the last job ("next") waits 8 minutes on the wait timer of the "pacing" environment (no runner is
+# the last job ("next") waits 9 minutes on the wait timer of the "pacing" environment (no runner is
 # held while waiting), then starts the next run. If a build fails (JMA unreachable), nothing is
 # deployed and the last good data stays online; the chain still goes on.
 # Stop: cancel the run that is waiting, or disable this workflow. Start again: run it once by hand.
@@ -45,7 +45,7 @@ jobs:
     needs: [build, deploy]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     environment: pacing
     permissions:
       actions: write
@@ -54,6 +54,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
+          # Keep about 10 minutes between run starts. The "pacing" wait timer does most of it; this
+          # tops it up, and also stops a loop if that environment has no wait timer (a fresh fork),
+          # so JMA is never polled back to back. A failure here must not stop the chain.
+          pace() {
+            started=$(gh api "repos/$REPO/actions/runs/$GITHUB_RUN_ID" --jq '.run_started_at') || return 0
+            start_s=$(date -d "$started" +%s) || return 0
+            left=$(( 590 - ( $(date +%s) - start_s ) ))
+            if [ "$left" -gt 0 ]; then echo "waiting ${left}s more"; sleep "$left"; fi
+          }
+          pace || true
           gh api -X PUT "repos/$REPO/actions/workflows/keepalive.yml/enable" || true
           for i in 1 2 3 4 5 6 7 8 9 10; do
             gh workflow run feed.yml --repo "$REPO" --ref "$GITHUB_REF_NAME" && exit 0
