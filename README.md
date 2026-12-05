@@ -1,7 +1,7 @@
 # SORAMOYOU LIVE — いまの天気フィード / current weather feed
 
 VRChat ワールドの天候パック「空模様 SORAMOYOU」（KORUMIN STUDIO）が読み込む、日本各地の「いまの天気」データです。
-10分ごとに GitHub Actions が気象庁の公開データから作り直し、GitHub Pages に置きます。
+約10分ごとに GitHub Actions が気象庁の公開データから作り直し、GitHub Pages に置きます（GitHub の混み具合で遅れることがあります）。
 
 - データ：https://korumin-studio.github.io/soramoyou-live/v1/now.json
 - 場所の一覧：`v1/locations.json`（都道府県庁所在地47か所＋人気の場所）
@@ -72,7 +72,7 @@ VRChat ワールドの天候パック「空模様 SORAMOYOU」（KORUMIN STUDIO�
 
 # English
 
-The current weather of places in Japan for VRChat worlds, rebuilt every 10 minutes by GitHub Actions from Japan Meteorological Agency open data and published on GitHub Pages (a VRChat trusted URL: visitors need no setting). Observations and analyses only — **not a forecast or a warning**.
+The current weather of places in Japan for VRChat worlds, rebuilt about every 10 minutes by GitHub Actions from Japan Meteorological Agency open data and published on GitHub Pages (a VRChat trusted URL: visitors need no setting). Observations and analyses only — **not a forecast or a warning**.
 
 Credit: "Weather data processed from Japan Meteorological Agency open data (SORAMOYOU LIVE / KORUMIN STUDIO)". Do not present the processed data as if JMA made it.
 
