@@ -3,7 +3,7 @@
 # the last job ("next") waits 9 minutes on the wait timer of the "pacing" environment (no runner is
 # held while waiting), then starts the next run. If a build fails (JMA unreachable), nothing is
 # deployed and the last good data stays online; the chain still goes on.
-# Stop: cancel the run that is waiting, or disable this workflow. Start again: run it once by hand.
+# Stop: disable this workflow (cancelling a run does not stop the chain). Start again: run it once by hand.
 # The keepalive workflow restarts the chain if it has stopped.
 # There is deliberately no schedule here: GitHub disables scheduled workflows after 60 days without
 # commits, and a disabled workflow could not be started by the chain.
@@ -43,9 +43,9 @@ jobs:
         uses: actions/deploy-pages@v5
   next:
     needs: [build, deploy]
-    if: ${{ !cancelled() }}
+    if: ${{ always() }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 140
     environment: pacing
     permissions:
       actions: write
@@ -65,8 +65,10 @@ jobs:
           }
           pace || true
           gh api -X PUT "repos/$REPO/actions/workflows/keepalive.yml/enable" || true
-          for i in 1 2 3 4 5 6 7 8 9 10; do
+          # Keep trying through a GitHub API outage (up to about 2 hours); a duplicate start is harmless
+          # because the concurrency group keeps only the newest waiting run.
+          for i in $(seq 1 120); do
             gh workflow run feed.yml --repo "$REPO" --ref "$GITHUB_REF_NAME" && exit 0
-            sleep 30
+            sleep 60
           done
           exit 1
