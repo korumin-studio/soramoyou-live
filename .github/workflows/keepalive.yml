@@ -1,9 +1,10 @@
-# GitHub pauses scheduled workflows in repositories without activity for 60 days.
-# Re-enabling both scheduled workflows (the feed and this one) once a month keeps them running without any commits.
+# Restarts the feed chain if it has stopped (for example after a GitHub outage) and keeps both
+# workflows enabled. It runs on GitHub's cron schedule whenever that fires; the feed chain also
+# re-enables this workflow on every run, so the 60-day inactivity pause cannot stop it for long.
 name: keepalive
 on:
   schedule:
-    - cron: "17 3 1 * *"
+    - cron: "37 * * * *"
   workflow_dispatch:
 permissions:
   actions: write
@@ -12,8 +13,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - run: |
-          gh api -X PUT "repos/${{ github.repository }}/actions/workflows/feed.yml/enable"
-          gh api -X PUT "repos/${{ github.repository }}/actions/workflows/keepalive.yml/enable"
-        env:
+      - env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api -X PUT "repos/$REPO/actions/workflows/feed.yml/enable"
+          gh api -X PUT "repos/$REPO/actions/workflows/keepalive.yml/enable"
+          active=$(gh api "repos/$REPO/actions/workflows/feed.yml/runs?per_page=30" --jq '[.workflow_runs[] | select(.status != "completed")] | length')
+          echo "feed runs not finished: $active"
+          if [ "$active" = "0" ]; then
+            echo "The feed chain has stopped; starting it again."
+            gh workflow run feed.yml --repo "$REPO" --ref "$GITHUB_REF_NAME"
+          fi
